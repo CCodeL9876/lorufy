@@ -308,3 +308,6 @@ html.split .grab{display:none}
 #pull.busy{color:var(--vacc);animation:pullspin 1s linear infinite}
 @keyframes pullspin{to{rotate:360deg}}
 @media (prefers-reduced-motion:reduce){#pull{transition:none}#pull.busy{animation:none}}
+
+/* Programmfehler (siehe index.html) */
+#errbox{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:50;margin:0;padding:12px 14px;border-radius:14px;background:#7a1c1c;color:#fff;font:12px/1.4 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;-webkit-user-select:text;user-select:text}

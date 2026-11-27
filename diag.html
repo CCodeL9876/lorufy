@@ -20,6 +20,7 @@
 <button id="b2">2 · Titel starten</button>
 <button id="b3">3 · Folge starten</button>
 <button id="b4">4 · Steuerung testen (Musik muss laufen)</button>
+<button id="b5">5 · Podcasts lesen (wie Tab „Neu“)</button>
 <button id="copy" class="sec">Ergebnis kopieren</button>
 <p>Zielgerät für Schritt 2 und 3: <select id="dev"><option value="">aktives Gerät</option></select> <button id="refresh" class="sec">Geräte neu laden</button></p>
 <pre id="out">Noch nichts ausgeführt.</pre>
@@ -199,6 +200,27 @@ async function tryControls() {
   log(ok ? '=> Start per uris FUNKTIONIERT für diesen Titel.' : '=> Start per uris klappt auch für einen sicher abspielbaren Titel NICHT.');
 }
 
+async function readPodcasts() {
+  log('— ' + new Date().toLocaleTimeString('de-CH') + ' · Schritt 5: Podcasts lesen');
+  let cache = null;
+  try { cache = JSON.parse(localStorage.getItem('lorufy.inbox.v1')); } catch { /* egal */ }
+  log('Gespeicherter Stand in Lorufy: ' + (cache ? (cache.shows || []).length + ' Sendungen, ' + (cache.eps || []).length + ' Folgen, vom ' + new Date(cache.at).toLocaleString('de-CH') : 'keiner'));
+  const sh = await call('GET', '/me/shows', { query: { limit: 50 } });
+  log('GET /me/shows → ' + sh.status + (sh.status !== 200 ? ' · ' + sh.text : ''));
+  const shows = ((sh.json && sh.json.items) || []).map(i => i && i.show).filter(Boolean);
+  log('   ' + shows.length + ' Sendungen' + (sh.json && sh.json.total != null ? ' (total ' + sh.json.total + ')' : '') + (shows.length ? ': ' + shows.slice(0, 8).map(x => x.name).join(', ') : ''));
+  for (const x of shows.slice(0, 3)) {
+    const r = await call('GET', '/shows/' + x.id + '/episodes', { query: { limit: 20 } });
+    const items = ((r.json && r.json.items) || []);
+    const ok = items.filter(Boolean);
+    const e = ok[0];
+    log('GET /shows/' + short(x.id) + '/episodes (' + x.name + ') → ' + r.status + (r.status !== 200 ? ' · ' + r.text : '') +
+      ' · ' + ok.length + ' Folgen' + (items.length !== ok.length ? ', ' + (items.length - ok.length) + ' leer' : '') +
+      (e ? ' · neueste ' + e.release_date + ' · resume_point ' + (e.resume_point ? 'da' : 'FEHLT') + ' · Bilder ' + ((e.images || []).length) : ''));
+  }
+  log('=> Schritt 5 fertig.');
+}
+
 let busy = false;
 const run = fn => async () => {
   if (busy) { log('(Ein Test läuft noch. Bitte warten, bis eine Zeile mit "=>" erscheint.)'); return; }
@@ -211,6 +233,7 @@ run(loadDevices)();
 document.getElementById('b2').onclick = run(tryTrack);
 document.getElementById('b3').onclick = run(tryEpisode);
 document.getElementById('b4').onclick = run(tryControls);
+document.getElementById('b5').onclick = run(readPodcasts);
 document.getElementById('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(lines.join('\n')); document.getElementById('copy').textContent = 'Kopiert'; }
   catch { window.getSelection().selectAllChildren(out); }
