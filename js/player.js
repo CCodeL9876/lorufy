@@ -82,16 +82,31 @@ function handlePollError(e) {
 }
 
 // ---------- Befehle ----------
+export const NO_DEVICE_HINT = 'Kein Spotify-Gerät gefunden. Öffne kurz die Spotify-App auf dem iPhone, komm zurück und tippe nochmal.';
+
 export async function wake() {
   // Am Desktop ist der Browser-Player das naheliegende Gerät.
-  const d = webDeviceId() ? { id: webDeviceId() } : S.lastDevice;
-  if (!d) return false;
+  let id = webDeviceId();
+  if (!id) {
+    // Sonst ein Gerät aus der Liste von Spotify: zuerst das zuletzt benutzte, dann ein Smartphone
+    // (das iPhone erscheint dort, solange die Spotify-App offen oder im Hintergrund wach ist), dann irgendeins.
+    let list = [];
+    try { list = (((await api('/me/player/devices')) || {}).devices || []).filter(d => d.id && !d.is_restricted); } catch { list = []; }
+    const last = S.lastDevice && list.find(d => d.id === S.lastDevice.id);
+    const pick = last || list.find(d => d.type === 'Smartphone') || list[0];
+    if (!pick) return false;
+    id = pick.id;
+    rememberDevice(pick);
+  }
   try {
-    await api('/me/player', { method: 'PUT', body: { device_ids: [d.id], play: false } });
+    await api('/me/player', { method: 'PUT', body: { device_ids: [id], play: false } });
     await sleep(700);
     return true;
   } catch { return false; }
 }
+
+// War der letzte Fehler «kein aktives Gerät»?
+export const noDeviceError = () => !!(S.lastError && S.lastError.status === 404);
 
 // Führt einen Befehl aus. Bei "kein Gerät" wird einmal versucht, das letzte Gerät zu wecken.
 export async function cmd(fn, { quiet = false } = {}) {
@@ -111,7 +126,7 @@ export async function cmd(fn, { quiet = false } = {}) {
           try { await fn(); setTimeout(poll, 450); return true; } catch { /* fällt unten durch */ }
         }
         setPlayer(null);
-        if (!quiet) toast('Kein Gerät aktiv');
+        if (!quiet) toast(NO_DEVICE_HINT, 8000);
         return false;
       }
       if (e.status === 403 && e.reason === 'PREMIUM_REQUIRED') {

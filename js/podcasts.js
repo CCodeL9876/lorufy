@@ -1,7 +1,7 @@
 // Podcasts: Tab "Neu" (Posteingang), Tab "Sendungen", Folgenliste einer Sendung, Folgen-Detail, Abspielen.
 import { api } from './api.js';
 import { S } from './store.js';
-import { cmd, curPos, errDetail, confirmPlaying, onPlayerChange } from './player.js';
+import { cmd, curPos, errDetail, confirmPlaying, onPlayerChange, noDeviceError, NO_DEVICE_HINT } from './player.js';
 import { webDeviceId, activateWebPlayer } from './webplayer.js';
 import { $, esc, mins, dateDe, isEpisode, pickImg, imagesOf, toast } from './util.js';
 import { ic } from './icons.js';
@@ -274,6 +274,8 @@ async function playEpisode(id) {
   const query = dev ? { device_id: dev } : undefined;
   // Zuerst direkt als Folge. Falls Spotify das ablehnt, über die Sendung als Kontext.
   let ok = await cmd(() => api('/me/player/play', { method: 'PUT', query, body: { uris: [e.uri] } }), { quiet: true });
+  // Kein Gerät erreichbar: nicht noch einen zweiten Weg versuchen, sondern sagen, was zu tun ist.
+  if (!ok && noDeviceError()) { toast(NO_DEVICE_HINT, 9000); return; }
   const first = errDetail();
   if (!ok && S.premium) {
     ok = await cmd(() => api('/me/player/play', { method: 'PUT', query, body: { context_uri: 'spotify:show:' + e.show.id, offset: { uri: e.uri } } }), { quiet: true });
