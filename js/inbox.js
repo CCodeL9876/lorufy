@@ -44,6 +44,19 @@ export function clearFilter() {
   save(FIL_KEY, []);
 }
 
+// Eigene Reihenfolge der Sendungen (Liste von ids), leer = nach neuester Folge.
+const ORD_KEY = 'lorufy.showorder';
+let order = load(ORD_KEY, []);
+export const hasOrder = () => order.length > 0;
+export function setOrder(ids) {
+  order = ids.slice();
+  save(ORD_KEY, order);
+}
+export function resetOrder() {
+  order = [];
+  save(ORD_KEY, []);
+}
+
 // ---------- Folgen-Helfer ----------
 export const resumeOf = e => (e && e.resume_point) || { resume_position_ms: 0, fully_played: false };
 export const isDone = e => !!resumeOf(e).fully_played;
@@ -166,6 +179,12 @@ export function build(playing) {
   const shows = D.shows
     .map(s => ({ ...s, unheard: unheard.get(s.id) || 0, newest: newest.has(s.id) ? newest.get(s.id) : 9999 }))
     .sort((a, b) => a.newest - b.newest || a.name.localeCompare(b.name, 'de'));
+  // Mit eigener Reihenfolge: neu abonnierte Sendungen (noch ohne Platz) oben, danach wie festgelegt.
+  if (order.length) {
+    const pos = new Map(order.map((id, i) => [id, i]));
+    const rank = s => (pos.has(s.id) ? pos.get(s.id) : -1);
+    shows.sort((a, b) => rank(a) - rank(b));   // stabil: Neue bleiben nach neuester Folge sortiert
+  }
 
   return { list, newEps, cont, hiddenEps, shows };
 }

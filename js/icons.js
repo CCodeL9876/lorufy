@@ -24,6 +24,7 @@ const P = {
   chev: '<path d="M9 6l6 6-6 6"/>',
   qadd: '<path d="M4 6h12M4 12h12M4 18h7M17 15v6M14 18h6"/>',
   eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 22 12a13 13 0 0 1-2.2 3M6.6 6.6A13 13 0 0 0 2 12s4 7 10 7a9 9 0 0 0 5.4-1.6"/>',
+  grip: '<path d="M5 9h14M5 15h14"/>',
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
 };
 const FILL = {
