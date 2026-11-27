@@ -44,6 +44,23 @@ export function clearFilter() {
   save(FIL_KEY, []);
 }
 
+// Favoriten (Sendungs-ids) und der Chip "Favoriten" im Tab Neu.
+const FAV_KEY = 'lorufy.favs';
+const FAVONLY_KEY = 'lorufy.favonly';
+const favs = new Set(load(FAV_KEY, []));
+export const isFav = id => favs.has(id);
+export const favCount = () => favs.size;
+export function toggleFav(id) {
+  if (favs.has(id)) favs.delete(id); else favs.add(id);
+  save(FAV_KEY, [...favs]);
+  return favs.has(id);
+}
+export let favOnly = !!load(FAVONLY_KEY, false);
+export function setFavOnly(on) {
+  favOnly = !!on;
+  save(FAVONLY_KEY, favOnly);
+}
+
 // Eigene Reihenfolge der Sendungen (Liste von ids), leer = nach neuester Folge.
 const ORD_KEY = 'lorufy.showorder';
 let order = load(ORD_KEY, []);
@@ -185,6 +202,9 @@ export function build(playing) {
     const rank = s => (pos.has(s.id) ? pos.get(s.id) : -1);
     shows.sort((a, b) => rank(a) - rank(b));   // stabil: Neue bleiben nach neuester Folge sortiert
   }
+  // Favoriten zuerst (stabil, die Reihenfolge innerhalb bleibt).
+  shows.forEach(s => { s.fav = favs.has(s.id); });
+  shows.sort((a, b) => b.fav - a.fav);
 
   return { list, newEps, cont, hiddenEps, shows };
 }

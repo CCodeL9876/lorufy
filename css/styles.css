@@ -205,7 +205,6 @@ p.sec{display:block}
 
 /* Sendungen */
 .srow{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:10px 12px 10px 10px;border-radius:24px;box-shadow:5px 5px 12px var(--lo),-4px -4px 10px var(--hi)}
-.srow:active{box-shadow:inset 4px 4px 9px var(--lo),inset -4px -4px 9px var(--hi)}
 .srow .tx{flex:1;min-width:0}
 .srow b{display:block;font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .srow .s{display:block;font-size:12px;color:var(--vmut);margin-top:1px}
@@ -213,6 +212,14 @@ p.sec{display:block}
   box-shadow:inset 2px 2px 5px var(--lo),inset -2px -2px 5px var(--hi)}
 .srow>.ico{color:var(--vmut)}
 .hero .dsc{margin:4px}
+.srow .sopen{flex:1;min-width:0;display:flex;align-items:center;gap:14px;text-align:left}
+.srow:has(.sopen:active){box-shadow:inset 4px 4px 9px var(--lo),inset -4px -4px 9px var(--hi)}
+.star{width:40px;height:40px;margin:0 -6px 0 -4px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:var(--vmut)}
+.star.on{color:var(--vacc)}
+.star.on svg,.pill.star.on svg,.dsc i.fav svg{fill:currentColor}
+.pill.star{margin-top:8px;padding:7px 12px}
+.pill.star.on{color:var(--vacc)}
+.dsc i.fav{color:var(--vacc)}
 .sortbar{display:flex;align-items:center;gap:10px;flex:none;font-size:12.5px;color:var(--vmut)}
 .sortbar span{flex:1}
 .pill.go{color:var(--vacc)}

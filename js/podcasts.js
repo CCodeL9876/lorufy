@@ -10,7 +10,8 @@ import { go, isVisible } from './nav.js';
 import { pageHead, skeleton, emptyMsg } from './ui.js';
 import {
   D, DAYS, refresh, build, slimEp, isHidden, setHidden, filter, toggleFilter, clearFilter,
-  resumeOf, isStarted, isDone, leftMs, ageDays, dayGroup, relDay, hasOrder, setOrder, resetOrder
+  resumeOf, isStarted, isDone, leftMs, ageDays, dayGroup, relDay, hasOrder, setOrder, resetOrder,
+  isFav, toggleFav, favCount, favOnly, setFavOnly
 } from './inbox.js';
 
 // Alle bekannten Folgen nach id, für Detail, Abspielen und "Als Nächstes".
@@ -83,14 +84,19 @@ function renderNew() {
 
   // Chips: Sendungen mit ungehörten Folgen, dazu ausgewählte (damit man sie wieder abwählen kann).
   const chipShows = b.shows.filter(s => s.unheard > 0 || filter.has(s.id));
-  const active = new Set([...filter].filter(id => chipShows.some(s => s.id === id)));
-  const inF = e => !active.size || active.has(e.show.id);
+  // Favoriten-Chip: zeigt nur Folgen deiner Favoriten. Er schliesst die Auswahl einzelner Sendungen aus.
+  const favs = favCount() > 0;
+  const favMode = favs && favOnly;
+  const active = favMode ? new Set() : new Set([...filter].filter(id => chipShows.some(s => s.id === id)));
+  const inF = e => favMode ? isFav(e.show.id) : (!active.size || active.has(e.show.id));
   const nw = b.newEps.filter(inF), co = b.cont.filter(inF), hd = b.hiddenEps.filter(inF);
+  const all = !active.size && !favMode;
 
   let h = head('Neu', nw.length === 1 ? '1 ungehört' : nw.length + ' ungehört', true);
-  if (chipShows.length > 1 || active.size) {
+  if (chipShows.length > 1 || !all) {
     h += '<div class="chips" role="group" aria-label="Nach Sendung filtern">' +
-      '<button class="chip' + (active.size ? '' : ' on') + '" type="button" data-chip="" aria-pressed="' + !active.size + '"><span class="dsc" style="--s:52px"><i class="all">Alle</i></span>Alle</button>' +
+      '<button class="chip' + (all ? ' on' : '') + '" type="button" data-chip="" aria-pressed="' + all + '"><span class="dsc" style="--s:52px"><i class="all">Alle</i></span>Alle</button>' +
+      (favs ? '<button class="chip' + (favMode ? ' on' : '') + '" type="button" data-favchip aria-pressed="' + favMode + '"><span class="dsc" style="--s:52px"><i class="all fav">' + ic('star', 22) + '</i></span>Favoriten</button>' : '') +
       chipShows.map(s => '<button class="chip' + (active.has(s.id) ? ' on' : '') + '" type="button" data-chip="' + esc(s.id) + '" aria-pressed="' + active.has(s.id) + '">' +
         '<span class="cwrap">' + disc(s, 52) + (s.unheard ? '<span class="n">' + s.unheard + '</span>' : '') + '</span><span class="cn">' + esc(s.name) + '</span></button>').join('') +
       '</div>';
@@ -106,7 +112,7 @@ function renderNew() {
     });
     h += '</div>';
   } else {
-    h += emptyMsg(active.size ? 'Keine ungehörten Folgen dieser Sendungen aus den letzten ' + DAYS + ' Tagen.' : 'Alles gehört. Neue Folgen der letzten ' + DAYS + ' Tage erscheinen hier.');
+    h += emptyMsg(favMode ? 'Keine ungehörten Folgen deiner Favoriten aus den letzten ' + DAYS + ' Tagen.' : active.size ? 'Keine ungehörten Folgen dieser Sendungen aus den letzten ' + DAYS + ' Tagen.' : 'Alles gehört. Neue Folgen der letzten ' + DAYS + ' Tage erscheinen hier.');
   }
 
   if (hd.length) {
@@ -137,15 +143,23 @@ function renderShows() {
         '<button class="pill" type="button" data-sort-start>Sortieren</button></div>';
   }
   const meta = s => (s.unheard ? s.unheard + ' ungehört · ' : '') + (s.newest < 9999 ? 'neueste Folge ' + relDay(s.newest) : 'keine Folgen geladen');
-  h += b.shows.length
-    ? '<div class="stack' + (sorting ? ' sorting' : '') + '" id="show-list">' + b.shows.map(s => sorting
-      ? '<div class="srow" data-id="' + esc(s.id) + '">' + disc(s, 56, 'out') +
-        '<span class="tx"><b>' + esc(s.name) + '</b><span class="s">' + meta(s) + '</span></span>' +
-        '<button class="grip" type="button" aria-label="' + esc(s.name) + ' verschieben (Pfeiltasten)">' + ic('grip', 20) + '</button></div>'
-      : '<button class="srow" type="button" data-show-open="' + esc(s.id) + '">' + disc(s, 56, 'out') +
-        '<span class="tx"><b>' + esc(s.name) + '</b><span class="s">' + meta(s) + '</span></span>' +
-        (s.unheard ? '<span class="badge">' + s.unheard + '</span>' : '') + ic('chev', 18) + '</button>').join('') + '</div>'
-    : emptyMsg('Du folgst noch keinen Podcasts. Folge einer Sendung in Spotify, dann erscheint sie hier.');
+  const row = s => sorting
+    ? '<div class="srow" data-id="' + esc(s.id) + '">' + disc(s, 56, 'out') +
+      '<span class="tx"><b>' + esc(s.name) + '</b><span class="s">' + meta(s) + '</span></span>' +
+      '<button class="grip" type="button" aria-label="' + esc(s.name) + ' verschieben (Pfeiltasten)">' + ic('grip', 20) + '</button></div>'
+    : '<div class="srow" data-id="' + esc(s.id) + '"><button class="sopen" type="button" data-show-open="' + esc(s.id) + '">' + disc(s, 56, 'out') +
+      '<span class="tx"><b>' + esc(s.name) + '</b><span class="s">' + meta(s) + '</span></span>' +
+      (s.unheard ? '<span class="badge">' + s.unheard + '</span>' : '') + '</button>' +
+      '<button class="star' + (s.fav ? ' on' : '') + '" type="button" data-fav="' + esc(s.id) + '" aria-pressed="' + s.fav + '" aria-label="' + esc(s.name) + (s.fav ? ' aus den Favoriten entfernen' : ' als Favorit markieren') + '">' + ic('star', 20) + '</button></div>';
+  const fav = b.shows.filter(s => s.fav), rest = b.shows.filter(s => !s.fav);
+  const list = (items, id) => '<div class="stack showlist' + (sorting ? ' sorting' : '') + '" id="' + id + '">' + items.map(row).join('') + '</div>';
+  if (!b.shows.length) {
+    h += emptyMsg('Du folgst noch keinen Podcasts. Folge einer Sendung in Spotify, dann erscheint sie hier.');
+  } else if (fav.length) {
+    h += '<p class="sec">Favoriten</p>' + list(fav, 'show-list-fav') + (rest.length ? '<p class="sec">Weitere Sendungen</p>' + list(rest, 'show-list') : '');
+  } else {
+    h += '<p class="note">Tipp: Mit dem Stern markierst du Favoriten. Sie stehen dann oben und lassen sich in „Neu“ gemeinsam filtern.</p>' + list(rest, 'show-list');
+  }
   keepScroll(v, h);
 }
 
@@ -153,7 +167,7 @@ function renderShows() {
 let sorting = false;
 let drag = null;
 
-const saveDomOrder = () => setOrder([...document.querySelectorAll('#show-list .srow')].map(r => r.dataset.id));
+const saveDomOrder = () => setOrder([...document.querySelectorAll('#v-shows .showlist .srow')].map(r => r.dataset.id));
 
 function initSort() {
   const v = $('#v-shows');
@@ -232,7 +246,8 @@ function renderShow() {
   const v = $('#v-show');
   const { show, items, total } = showState;
   keepScroll(v, pageHead('') +
-    '<div class="hero">' + disc(show, 96, 'out') + '<div><h3>' + esc(show.name) + '</h3><p>' + (show.total_episodes || total || 0) + ' Folgen</p></div></div>' +
+    '<div class="hero">' + disc(show, 96, 'out') + '<div><h3>' + esc(show.name) + '</h3><p>' + (show.total_episodes || total || 0) + ' Folgen</p>' +
+    '<button class="pill star' + (isFav(show.id) ? ' on' : '') + '" type="button" data-fav="' + esc(show.id) + '" aria-pressed="' + isFav(show.id) + '">' + ic('star', 16) + (isFav(show.id) ? 'Favorit' : 'Als Favorit') + '</button></div></div>' +
     '<p class="sec">Folgen, neueste zuerst</p><div id="ep-list">' + items.map(epRow).join('') + '</div>' +
     (items.length < total ? '<button class="btn ghost" id="ep-more" type="button">Mehr laden</button>' : ''));
   const more = $('#ep-more');
@@ -388,7 +403,20 @@ function onClick(e) {
   if ((el = t.closest('[data-unhide]'))) { hide(el.dataset.unhide, false); return; }
   if ((el = t.closest('[data-chip]'))) {
     if (el.dataset.chip) toggleFilter(el.dataset.chip); else clearFilter();
+    setFavOnly(false);
     renderNew();
+    return;
+  }
+  if (t.closest('[data-favchip]')) {
+    setFavOnly(!favOnly);
+    if (favOnly) clearFilter();
+    renderNew();
+    return;
+  }
+  if ((el = t.closest('[data-fav]'))) {
+    const on = toggleFav(el.dataset.fav);
+    toast(on ? 'Zu den Favoriten' : 'Aus den Favoriten entfernt');
+    rerender();
     return;
   }
   if (t.closest('[data-toggle-hidden]')) { showHiddenList = !showHiddenList; renderNew(); return; }

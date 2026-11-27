@@ -1,5 +1,5 @@
 /* Lorufy Service Worker: speichert nur die App-Dateien, nie Spotify-Anfragen. */
-const CACHE = 'lorufy-v4';
+const CACHE = 'lorufy-v5';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/styles.css',
