@@ -31,7 +31,7 @@ const P = {
 const FILL = {
   prev: '<path d="M6 5v14" stroke-width="2"/><path d="M19 5l-10 7 10 7z"/>',
   next: '<path d="M18 5v14" stroke-width="2"/><path d="M5 5l10 7-10 7z"/>',
-  play: '<path d="M7 4.5v15l13-7.5z"/>',
+  play: '<path d="M8.5 5.2v13.6a.8.8 0 0 0 1.2.7l10.3-6.8a.8.8 0 0 0 0-1.4L9.7 4.5a.8.8 0 0 0-1.2.7z"/>',
   pause: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'
 };
 
