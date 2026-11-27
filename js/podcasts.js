@@ -3,13 +3,14 @@ import { api } from './api.js';
 import { S } from './store.js';
 import { cmd, curPos, errDetail, confirmPlaying, onPlayerChange, noDeviceError, NO_DEVICE_HINT } from './player.js';
 import { webDeviceId, activateWebPlayer } from './webplayer.js';
+import { initPull } from './pull.js';
 import { $, esc, mins, dateDe, isEpisode, pickImg, imagesOf, toast } from './util.js';
 import { ic } from './icons.js';
 import { go, isVisible } from './nav.js';
 import { pageHead, skeleton, emptyMsg } from './ui.js';
 import {
   D, DAYS, refresh, build, slimEp, isHidden, setHidden, filter, toggleFilter, clearFilter,
-  resumeOf, isStarted, isDone, leftMs, ageDays, dayGroup, relDay
+  resumeOf, isStarted, isDone, leftMs, ageDays, dayGroup, relDay, hasOrder, setOrder, resetOrder
 } from './inbox.js';
 
 // Alle bekannten Folgen nach id, für Detail, Abspielen und "Als Nächstes".
@@ -126,18 +127,91 @@ function renderShows() {
   const v = $('#v-shows');
   if (!D.at) { loadingOrError(v, 'Sendungen'); return; }
   const b = build(nowPlaying());
-  let h = head('Sendungen', String(b.shows.length), true);
+  let h = head('Sendungen', String(b.shows.length), !sorting);
+  if (b.shows.length > 1) {
+    h += sorting
+      ? '<div class="sortbar"><span>Zum Verschieben am Griff ziehen</span>' +
+        (hasOrder() ? '<button class="pill" type="button" data-sort-reset>Zurücksetzen</button>' : '') +
+        '<button class="pill go" type="button" data-sort-done>Fertig</button></div>'
+      : '<div class="sortbar"><span>' + (hasOrder() ? 'Eigene Reihenfolge' : 'Nach neuester Folge') + '</span>' +
+        '<button class="pill" type="button" data-sort-start>Sortieren</button></div>';
+  }
+  const meta = s => (s.unheard ? s.unheard + ' ungehört · ' : '') + (s.newest < 9999 ? 'neueste Folge ' + relDay(s.newest) : 'keine Folgen geladen');
   h += b.shows.length
-    ? '<div class="stack">' + b.shows.map(s =>
-      '<button class="srow" type="button" data-show-open="' + esc(s.id) + '">' + disc(s, 56, 'out') +
-      '<span class="tx"><b>' + esc(s.name) + '</b><span class="s">' +
-      (s.unheard ? s.unheard + ' ungehört · ' : '') + (s.newest < 9999 ? 'neueste Folge ' + relDay(s.newest) : 'keine Folgen geladen') + '</span></span>' +
-      (s.unheard ? '<span class="badge">' + s.unheard + '</span>' : '') + ic('chev', 18) + '</button>').join('') + '</div>'
+    ? '<div class="stack' + (sorting ? ' sorting' : '') + '" id="show-list">' + b.shows.map(s => sorting
+      ? '<div class="srow" data-id="' + esc(s.id) + '">' + disc(s, 56, 'out') +
+        '<span class="tx"><b>' + esc(s.name) + '</b><span class="s">' + meta(s) + '</span></span>' +
+        '<button class="grip" type="button" aria-label="' + esc(s.name) + ' verschieben (Pfeiltasten)">' + ic('grip', 20) + '</button></div>'
+      : '<button class="srow" type="button" data-show-open="' + esc(s.id) + '">' + disc(s, 56, 'out') +
+        '<span class="tx"><b>' + esc(s.name) + '</b><span class="s">' + meta(s) + '</span></span>' +
+        (s.unheard ? '<span class="badge">' + s.unheard + '</span>' : '') + ic('chev', 18) + '</button>').join('') + '</div>'
     : emptyMsg('Du folgst noch keinen Podcasts. Folge einer Sendung in Spotify, dann erscheint sie hier.');
   keepScroll(v, h);
 }
 
+// ---------- Eigene Reihenfolge: am Griff ziehen (oder Pfeiltasten am Griff) ----------
+let sorting = false;
+let drag = null;
+
+const saveDomOrder = () => setOrder([...document.querySelectorAll('#show-list .srow')].map(r => r.dataset.id));
+
+function initSort() {
+  const v = $('#v-shows');
+  // Ziehen am Griff soll weder scrollen noch "Herunterziehen zum Aktualisieren" auslösen.
+  ['touchstart', 'touchmove'].forEach(t => v.addEventListener(t, e => { if (e.target.closest('.grip')) e.stopPropagation(); }, { passive: true, capture: true }));
+
+  v.addEventListener('pointerdown', e => {
+    const g = e.target.closest('.grip');
+    if (!g) return;
+    e.preventDefault();
+    g.setPointerCapture(e.pointerId);
+    const row = g.closest('.srow');
+    drag = { row, y: e.clientY, gap: parseFloat(getComputedStyle(row.parentElement).rowGap) || 12 };
+    row.classList.add('drag');
+  });
+  v.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const { row, gap } = drag;
+    // Am Rand der Ansicht mitscrollen
+    const r = v.getBoundingClientRect();
+    if (e.clientY < r.top + 70) { v.scrollTop -= 10; drag.y += 10; }
+    else if (e.clientY > r.bottom - 90) { v.scrollTop += 10; drag.y -= 10; }
+    let dy = e.clientY - drag.y;
+    const next = row.nextElementSibling, prev = row.previousElementSibling;
+    if (next && dy > (next.offsetHeight + gap) / 2) {
+      row.parentElement.insertBefore(next, row);
+      drag.y += next.offsetHeight + gap;
+    } else if (prev && dy < -(prev.offsetHeight + gap) / 2) {
+      row.parentElement.insertBefore(row, prev);
+      drag.y -= prev.offsetHeight + gap;
+    }
+    dy = e.clientY - drag.y;
+    row.style.transform = 'translateY(' + dy + 'px)';
+  });
+  const end = () => {
+    if (!drag) return;
+    drag.row.classList.remove('drag');
+    drag.row.style.transform = '';
+    drag = null;
+    saveDomOrder();
+  };
+  v.addEventListener('pointerup', end);
+  v.addEventListener('pointercancel', end);
+
+  v.addEventListener('keydown', e => {
+    const g = e.target.closest('.grip');
+    if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const row = g.closest('.srow');
+    if (e.key === 'ArrowUp' && row.previousElementSibling) row.parentElement.insertBefore(row, row.previousElementSibling);
+    else if (e.key === 'ArrowDown' && row.nextElementSibling) row.parentElement.insertBefore(row.nextElementSibling, row);
+    g.focus();
+    saveDomOrder();
+  });
+}
+
 export function openShows() {
+  sorting = false;
   renderShows();
   refresh().then(() => { if (isVisible('shows')) renderShows(); });
 }
@@ -318,6 +392,9 @@ function onClick(e) {
     return;
   }
   if (t.closest('[data-toggle-hidden]')) { showHiddenList = !showHiddenList; renderNew(); return; }
+  if (t.closest('[data-sort-start]')) { sorting = true; renderShows(); return; }
+  if (t.closest('[data-sort-done]')) { sorting = false; renderShows(); return; }
+  if (t.closest('[data-sort-reset]')) { resetOrder(); renderShows(); toast('Wieder nach neuester Folge'); return; }
   if (t.closest('[data-refresh]')) {
     D.error = false;
     if (!D.at) rerender();
@@ -333,6 +410,15 @@ export function initPodcasts() {
   ['#v-new', '#v-shows', '#v-show', '#sheet'].forEach(s => $(s).addEventListener('click', onClick));
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
   initSwipe();
+  initSort();
+  // Herunterziehen lädt Folgen und Sendungen neu
+  const reload = async () => {
+    D.error = false;
+    await refresh(true);
+    rerender();
+    if (D.error) toast('Spotify ist gerade nicht erreichbar');
+  };
+  ['#v-new', '#v-shows', '#v-show'].forEach(s => initPull($(s), reload));
 
   // Wechselt die laufende Folge, die Listen neu zeichnen ("Läuft", "Weiterhören").
   onPlayerChange(() => {

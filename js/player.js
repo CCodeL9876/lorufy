@@ -7,6 +7,7 @@ import { ic } from './icons.js';
 import { go, isVisible } from './nav.js';
 import { logout, login } from './auth.js';
 import { W, webDeviceId, canUseWebPlayer, activateWebPlayer } from './webplayer.js';
+import { initPull } from './pull.js';
 
 let pollTimer = null;
 let lastItemId = '__none__';
@@ -341,6 +342,7 @@ export function tick() {
 
 // ---------- Bedienelemente anschliessen ----------
 export function initPlayer() {
+  initPull($('#v-player'), () => poll());
   $('#c-play').addEventListener('click', togglePlay);
   $('#c-prev').addEventListener('click', () => skip(-1));
   $('#c-next').addEventListener('click', () => skip(1));
