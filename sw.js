@@ -1,9 +1,9 @@
 /* Lorufy Service Worker: speichert nur die App-Dateien, nie Spotify-Anfragen. */
-const CACHE = 'lorufy-v6';
+const CACHE = 'lorufy-v7';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/styles.css',
-  'js/app.js', 'js/config.js', 'js/auth.js', 'js/api.js', 'js/store.js', 'js/util.js', 'js/icons.js',
+  'js/app.js', 'js/errbox.js', 'js/config.js', 'js/auth.js', 'js/api.js', 'js/store.js', 'js/util.js', 'js/icons.js',
   'js/nav.js', 'js/ui.js', 'js/player.js', 'js/queue.js', 'js/add.js', 'js/devices.js', 'js/info.js', 'js/podcasts.js', 'js/demo.js',
   'js/inbox.js', 'js/mini.js', 'js/webplayer.js', 'js/pull.js',
   'fonts/outfit-latin.woff2', 'fonts/outfit-latin-ext.woff2',

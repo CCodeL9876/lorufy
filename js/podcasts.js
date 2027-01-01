@@ -246,7 +246,7 @@ function renderShow() {
   const v = $('#v-show');
   const { show, items, total } = showState;
   keepScroll(v, pageHead('') +
-    '<div class="hero">' + disc(show, 96, 'out') + '<div><h3>' + esc(show.name) + '</h3><p>' + (show.total_episodes || total || 0) + ' Folgen</p>' +
+    '<div class="hero">' + disc(show, 96, 'out') + '<div><h3>' + esc(show.name) + '</h3><p>' + Number(show.total_episodes || total || 0) + ' Folgen</p>' +
     '<button class="pill star' + (isFav(show.id) ? ' on' : '') + '" type="button" data-fav="' + esc(show.id) + '" aria-pressed="' + isFav(show.id) + '">' + ic('star', 16) + (isFav(show.id) ? 'Favorit' : 'Als Favorit') + '</button></div></div>' +
     '<p class="sec">Folgen, neueste zuerst</p><div id="ep-list">' + items.map(epRow).join('') + '</div>' +
     (items.length < total ? '<button class="btn ghost" id="ep-more" type="button">Mehr laden</button>' : ''));

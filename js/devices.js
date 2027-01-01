@@ -40,7 +40,7 @@ export async function openDevices() {
     ? 'Am Computer kann Lorufy selbst abspielen („Lorufy (Browser)“) oder ein anderes Gerät steuern.'
     : 'Das iPhone steuert nur. Der Ton kommt vom gewählten Gerät.') + '</p><div class="spacer"></div>';
   const active = devices.find(d => d.is_active && d.supports_volume && d.volume_percent != null);
-  if (active) h += '<div class="volrow">' + ic('vol', 20) + '<input type="range" id="dv-vol" min="0" max="100" value="' + active.volume_percent + '" aria-label="Lautstärke"></div>';
+  if (active) h += '<div class="volrow">' + ic('vol', 20) + '<input type="range" id="dv-vol" min="0" max="100" value="' + Number(active.volume_percent) + '" aria-label="Lautstärke"></div>';
   v.innerHTML = h;
 
   const rl = $('#dv-relogin', v);
